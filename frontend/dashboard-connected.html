@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CabGo - Connected Dashboard</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        .connection-status {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            z-index: 1000;
+        }
+
+        .connected {
+            background: var(--success-color);
+            color: white;
+        }
+
+        .disconnected {
+            background: var(--danger-color);
+            color: white;
+        }
+
+        .ds-log {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: var(--radius-sm);
+            padding: 1rem;
+            margin-top: 1rem;
+            max-height: 300px;
+            overflow-y: auto;
+            font-family: monospace;
+            font-size: 0.85rem;
+        }
+
+        .ds-log-entry {
+            padding: 0.3rem 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Connection Status -->
+    <div id="connectionStatus" class="connection-status disconnected">
+        ⚠️ Disconnected
+    </div>
+
+    <header>
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">
+                    <span class="logo-icon">🚕</span>
+                    <span>CabGo <small style="color: var(--success-color);">(CONNECTED)</small></span>
+                </div>
+                <nav>
+                    <ul>
+                        <li><a href="index.html">Home</a></li>
+                        <li><a href="#" id="logoutBtn">Logout</a></li>
+                    </ul>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="container">
+        <div class="grid grid-2 mt-2">
+            <!-- Left Panel - Booking -->
+            <div>
+                <div class="card">
+                    <h2 class="card-title">🚖 Book Your Ride (Connected to Backend)</h2>
+                    <p style="color: var(--text-secondary); margin-bottom: 1rem;">
+                        This dashboard is connected to the Python Flask server which uses real data structures!
+                    </p>
+
+                    <form id="bookingForm">
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label for="pickupX">Pickup X (0-19)</label>
+                                <input type="number" id="pickupX" class="form-control" min="0" max="19" value="5"
+                                    required>
+                            </div>
+                            <div class="form-group">
+                                <label for="pickupY">Pickup Y (0-19)</label>
+                                <input type="number" id="pickupY" class="form-control" min="0" max="19" value="5"
+                                    required>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-2">
+                            <div class="form-group">
+                                <label for="dropX">Drop X (0-19)</label>
+                                <input type="number" id="dropX" class="form-control" min="0" max="19" value="15"
+                                    required>
+                            </div>
+                            <div class="form-group">
+                                <label for="dropY">Drop Y (0-19)</label>
+                                <input type="number" id="dropY" class="form-control" min="0" max="19" value="10"
+                                    required>
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn btn-secondary" style="width: 100%; margin-bottom: 0.5rem;"
+                            onclick="calculateFare()">
+                            Calculate Fare (Uses Dijkstra)
+                        </button>
+
+                        <div id="fareEstimate"
+                            style="display: none; background: rgba(99, 102, 241, 0.1); padding: 1rem; border-radius: var(--radius-sm); margin-bottom: 1rem;">
+                            <div class="grid grid-3" style="text-align: center;">
+                                <div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">Distance</div>
+                                    <div style="font-size: 1.5rem; font-weight: 700;" id="distance">-</div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">Fare</div>
+                                    <div style="font-size: 1.5rem; font-weight: 700; color: var(--success-color);">
+                                        ₹<span id="fare">-</span></div>
+                                </div>
+                                <div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">Nearest Cab</div>
+                                    <div style="font-size: 1rem; font-weight: 600;" id="nearestCab">-</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-primary" style="width: 100%;">
+                            🚕 Book Now (Calls Real Backend)
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Data Structure Log -->
+                <div class="card mt-2">
+                    <h3 class="card-title">📊 Data Structures Log</h3>
+                    <p style="color: var(--text-secondary); font-size: 0.9rem;">
+                        Watch the backend data structures in action:
+                    </p>
+                    <div class="ds-log" id="dsLog">
+                        <div class="ds-log-entry" style="color: var(--text-muted);">Waiting for API calls...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Panel - Available Cabs -->
+            <div>
+                <div class="card">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <h2 class="card-title">🚖 Available Cabs</h2>
+                        <button class="btn btn-secondary" onclick="loadCabs()" style="padding: 0.5rem 1rem;">
+                            ↻ Refresh
+                        </button>
+                    </div>
+                    <div id="cabsList" style="margin-top: 1rem;">
+                        Loading cabs from backend...
+                    </div>
+                </div>
+
+                <div class="card mt-2">
+                    <h2 class="card-title">📋 Recent Bookings (Queue)</h2>
+                    <div id="bookingsList">
+                        No bookings yet...
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="js/real-api.js"></script>
+    <script>
+        let currentUser = JSON.parse(localStorage.getItem('cabgo_user')) || { user_id: 1, name: 'Alice Johnson' };
+
+        // Log a data structure operation
+        function logDS(message, type = 'info') {
+            const log = document.getElementById('dsLog');
+            const colors = {
+                'hash': '#10b981',
+                'heap': '#f59e0b',
+                'dijkstra': '#6366f1',
+                'queue': '#ec4899',
+                'list': '#8b5cf6',
+                'info': '#94a3b8'
+            };
+            const time = new Date().toLocaleTimeString();
+            log.innerHTML = `<div class="ds-log-entry" style="color: ${colors[type] || colors.info}">[${time}] ${message}</div>` + log.innerHTML;
+        }
+
+        // Check connection to backend
+        async function checkConnection() {
+            try {
+                const status = await cabAPI.getStatus();
+                if (status.success) {
+                    document.getElementById('connectionStatus').className = 'connection-status connected';
+                    document.getElementById('connectionStatus').textContent = '✅ Connected to Backend';
+                    logDS('Connected to Flask server at localhost:5000', 'info');
+                    return true;
+                }
+            } catch (error) {
+                document.getElementById('connectionStatus').className = 'connection-status disconnected';
+                document.getElementById('connectionStatus').textContent = '❌ Backend Offline - Start server.py';
+                logDS('ERROR: Cannot connect to backend. Run: python server.py', 'info');
+                return false;
+            }
+        }
+
+        // Load available cabs
+        async function loadCabs() {
+            try {
+                logDS('HASH TABLE: Fetching all cabs...', 'hash');
+                const result = await cabAPI.getAvailableCabs();
+
+                if (result.success) {
+                    const container = document.getElementById('cabsList');
+                    if (result.cabs.length === 0) {
+                        container.innerHTML = '<p style="color: var(--text-muted);">No available cabs</p>';
+                        return;
+                    }
+
+                    container.innerHTML = result.cabs.map(cab => `
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.75rem; background: rgba(255,255,255,0.05); border-radius: var(--radius-sm); margin-bottom: 0.5rem;">
+                            <div>
+                                <strong>${cab.driver_name}</strong>
+                                <div style="font-size: 0.85rem; color: var(--text-muted);">${cab.license_plate} • Location: (${cab.x}, ${cab.y})</div>
+                            </div>
+                            <span class="badge badge-success">Available</span>
+                        </div>
+                    `).join('');
+
+                    logDS(`HASH TABLE: Found ${result.cabs.length} available cabs - O(n) traversal`, 'hash');
+                }
+            } catch (error) {
+                logDS('ERROR: Failed to fetch cabs', 'info');
+            }
+        }
+
+        // Load bookings
+        async function loadBookings() {
+            try {
+                const result = await cabAPI.getBookings();
+                if (result.success && result.bookings.length > 0) {
+                    const container = document.getElementById('bookingsList');
+                    container.innerHTML = result.bookings.map((b, i) => `
+                        <div style="padding: 0.75rem; background: rgba(255,255,255,0.05); border-radius: var(--radius-sm); margin-bottom: 0.5rem;">
+                            <strong>Booking #${b.booking_id}</strong> - ${b.user_name}
+                            <div style="font-size: 0.85rem; color: var(--text-muted);">
+                                (${b.pickup_x},${b.pickup_y}) → (${b.drop_x},${b.drop_y}) • ₹${b.fare}
+                            </div>
+                        </div>
+                    `).join('');
+                    logDS(`QUEUE (FIFO): ${result.bookings.length} bookings in queue`, 'queue');
+                }
+            } catch (error) {
+                console.error('Failed to load bookings:', error);
+            }
+        }
+
+        // Calculate fare
+        async function calculateFare() {
+            const pickupX = parseInt(document.getElementById('pickupX').value);
+            const pickupY = parseInt(document.getElementById('pickupY').value);
+            const dropX = parseInt(document.getElementById('dropX').value);
+            const dropY = parseInt(document.getElementById('dropY').value);
+
+            try {
+                logDS(`DIJKSTRA: Calculating route (${pickupX},${pickupY}) → (${dropX},${dropY})...`, 'dijkstra');
+                const route = await cabAPI.calculateRoute(pickupX, pickupY, dropX, dropY);
+
+                logDS(`MIN-HEAP: Finding nearest cab to (${pickupX},${pickupY})...`, 'heap');
+                const nearest = await cabAPI.findNearestCabs(pickupX, pickupY, 1);
+
+                if (route.success) {
+                    document.getElementById('distance').textContent = route.distance + ' units';
+                    document.getElementById('fare').textContent = route.fare.toFixed(2);
+                    logDS(`DIJKSTRA: Path found - ${route.distance} units, ₹${route.fare}`, 'dijkstra');
+                }
+
+                if (nearest.success && nearest.nearest_cabs.length > 0) {
+                    document.getElementById('nearestCab').textContent = nearest.nearest_cabs[0].driver_name;
+                    logDS(`MIN-HEAP: Nearest cab is ${nearest.nearest_cabs[0].driver_name} (${nearest.nearest_cabs[0].distance} away)`, 'heap');
+                }
+
+                document.getElementById('fareEstimate').style.display = 'block';
+            } catch (error) {
+                logDS('ERROR: Backend not responding', 'info');
+                alert('Cannot connect to backend. Make sure server.py is running!');
+            }
+        }
+
+        // Book cab
+        document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const pickupX = parseInt(document.getElementById('pickupX').value);
+            const pickupY = parseInt(document.getElementById('pickupY').value);
+            const dropX = parseInt(document.getElementById('dropX').value);
+            const dropY = parseInt(document.getElementById('dropY').value);
+
+            try {
+                logDS('BOOKING: Starting - Uses ALL data structures...', 'info');
+                logDS('1️⃣ HASH TABLE: Looking up user...', 'hash');
+                logDS('2️⃣ MIN-HEAP: Finding nearest cab...', 'heap');
+                logDS('3️⃣ DIJKSTRA: Calculating route...', 'dijkstra');
+
+                const result = await cabAPI.bookCab(currentUser.user_id, pickupX, pickupY, dropX, dropY);
+
+                if (result.success) {
+                    logDS('4️⃣ HASH TABLE: Marking cab as busy...', 'hash');
+                    logDS('5️⃣ QUEUE: Adding booking to queue...', 'queue');
+                    logDS('6️⃣ LINKED LIST: Saving to ride history...', 'list');
+                    logDS(`✅ BOOKING CONFIRMED: #${result.booking.booking_id}`, 'info');
+
+                    alert(`✅ Booking Confirmed!\n\nBooking ID: ${result.booking.booking_id}\nCab: ${result.booking.driver_name}\nDistance: ${result.booking.distance} units\nFare: ₹${result.booking.fare}\n\nData Structures Used:\n${result.data_structures_used.join('\n')}`);
+
+                    // Refresh cabs and bookings
+                    loadCabs();
+                    loadBookings();
+                } else {
+                    alert('Booking failed: ' + result.error);
+                }
+            } catch (error) {
+                logDS('ERROR: Backend not responding', 'info');
+                alert('Cannot connect to backend. Make sure server.py is running!');
+            }
+        });
+
+        // Logout
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            localStorage.removeItem('cabgo_user');
+            window.location.href = 'login.html';
+        });
+
+        // Initialize
+        async function init() {
+            const connected = await checkConnection();
+            if (connected) {
+                loadCabs();
+                loadBookings();
+            }
+        }
+
+        init();
+        // Refresh every 5 seconds
+        setInterval(async () => {
+            if (await checkConnection()) {
+                loadCabs();
+                loadBookings();
+            }
+        }, 5000);
+    </script>
+</body>
+
+</html>

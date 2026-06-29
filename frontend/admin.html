@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - CabGo</title>
+    <link rel="stylesheet" href="css/styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <style>
+        .admin-blur {
+            filter: blur(8px);
+            pointer-events: none;
+            user-select: none;
+        }
+
+        .login-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            backdrop-filter: blur(10px);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-card {
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            padding: 2.5rem;
+            border-radius: var(--radius-lg);
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.01) 100%);
+            border: 1px solid var(--glass-border);
+            padding: 1.5rem;
+            border-radius: var(--radius-md);
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--primary-light);
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Login Overlay -->
+    <div id="loginOverlay" class="login-overlay">
+        <div class="login-card">
+            <div style="text-align: center; margin-bottom: 2rem;">
+                <div style="font-size: 3rem; margin-bottom: 1rem;">🔒</div>
+                <h2 style="font-size: 1.8rem; font-weight: 700;">Admin Access</h2>
+                <p style="color: var(--text-secondary);">Enter password to continue</p>
+            </div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <input type="password" id="adminPassword" class="form-control" placeholder="Password" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 1rem;">
+                    Unlocking Dashboard...
+                </button>
+                <p id="loginError"
+                    style="color: var(--warning-color); text-align: center; margin-top: 1rem; display: none;">
+                    Incorrect password
+                </p>
+            </form>
+        </div>
+    </div>
+
+    <div id="adminContent" class="admin-blur">
+        <header>
+            <div class="container">
+                <div class="header-content">
+                    <div class="logo">
+                        <span class="logo-icon">🛡️</span>
+                        <span>CabGo Admin</span>
+                    </div>
+                    <nav>
+                        <ul>
+                            <li><a href="dashboard.html">Client App</a></li>
+                            <li><button id="logoutBtn" class="btn btn-secondary"
+                                    style="padding: 0.5rem 1rem; font-size: 0.85rem;">Logout</button></li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </header>
+
+        <main class="container" style="padding: 2rem 0;">
+            <div style="margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: end;">
+                <div>
+                    <h1
+                        style="font-size: 2.5rem; margin-bottom: 0.5rem; background: linear-gradient(to right, var(--primary-dark), var(--text-secondary)); background-clip: text; -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+                        System Dashboard</h1>
+                    <p style="color: var(--text-secondary);">Real-time monitoring and fleet management</p>
+                </div>
+                <div class="badge badge-primary" style="font-size: 1rem; padding: 0.5rem 1rem;">
+                    Server Status: Online 🟢
+                </div>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-2 mb-3" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
+                <div class="stat-card">
+                    <div style="font-size: 2.5rem; color: var(--success-color); margin-bottom: 0.25rem;"
+                        id="availableCabsCount">0</div>
+                    <div
+                        style="color: var(--text-secondary); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px;">
+                        Available Fleet</div>
+                </div>
+                <div class="stat-card">
+                    <div style="font-size: 2.5rem; color: var(--primary-light); margin-bottom: 0.25rem;"
+                        id="totalCabsCount">0</div>
+                    <div
+                        style="color: var(--text-secondary); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px;">
+                        Total Vehicles</div>
+                </div>
+                <div class="stat-card">
+                    <div style="font-size: 2.5rem; color: var(--warning-color); margin-bottom: 0.25rem;"
+                        id="totalUsersCount">0</div>
+                    <div
+                        style="color: var(--text-secondary); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px;">
+                        Registered Users</div>
+                </div>
+                <div class="stat-card">
+                    <div style="font-size: 2.5rem; color: var(--secondary-color); margin-bottom: 0.25rem;"
+                        id="totalRidesCount">0</div>
+                    <div
+                        style="color: var(--text-secondary); font-size: 0.9rem; text-transform: uppercase; letter-spacing: 1px;">
+                        Completed Rides</div>
+                </div>
+            </div>
+
+            <div class="grid grid-2">
+                <!-- Data Structures Control -->
+                <div class="card">
+                    <h3 class="card-title">🔍 Data Inspector</h3>
+                    <p style="color: var(--text-secondary); margin-bottom: 1.5rem;">
+                        Visualize the underlying data structures used in the backend simulation.
+                    </p>
+                    <button onclick="showHashTableModal()" class="btn btn-primary"
+                        style="width: 100%; padding: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                        <span>View System Internals</span>
+                        <span>📊</span>
+                    </button>
+                    <div style="margin-top: 1rem; font-size: 0.85rem; color: var(--text-muted);">
+                        Includes: Hash Tables, Min-Heaps, Queues, Linked Lists
+                    </div>
+                </div>
+
+                <!-- Add Cab Form -->
+                <div class="card">
+                    <h3 class="card-title">➕ Add New Vehicle</h3>
+                    <form id="addCabForm">
+                        <div class="form-group">
+                            <label for="driverName">Driver Name</label>
+                            <input type="text" id="driverName" class="form-control" placeholder="e.g. John Doe"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="licensePlate">License Plate</label>
+                            <input type="text" id="licensePlate" class="form-control" placeholder="e.g. KA-01-AB-1234"
+                                required>
+                        </div>
+
+                        <div class="form-group">
+                            <label>Initial Coordinates (Bangalore)</label>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+                                <input type="number" id="cabLat" class="form-control" placeholder="Lat (~12.97)"
+                                    step="0.000001" required value="12.9716">
+                                <input type="number" id="cabLng" class="form-control" placeholder="Lng (~77.59)"
+                                    step="0.000001" required value="77.5946">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn btn-success" style="width: 100%;">Create Vehicle Entry</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Cab List -->
+            <div class="card mt-2">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2 class="card-title" style="margin: 0;">🚖 Fleet Status</h2>
+                    <button onclick="loadCabs()" class="btn btn-secondary" style="font-size: 0.85rem;">↻
+                        Refresh</button>
+                </div>
+                <div id="cabListContainer"></div>
+            </div>
+
+            <!-- Recent Bookings -->
+            <div class="card mt-2">
+                <h2 class="card-title">📋 Operations Log</h2>
+                <div id="bookingsContainer">
+                    <p style="color: var(--text-secondary); text-align: center; padding: 1rem;">No recent activity</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Hash Table Viewer Modal -->
+    <div id="hashTableModal"
+        style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.9); z-index: 1000; overflow-y: auto; padding: 2rem;">
+        <div
+            style="max-width: 900px; margin: 0 auto; background: var(--glass-bg); border-radius: var(--radius-lg); padding: 2rem; border: 1px solid var(--glass-border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2 style="margin: 0;">📊 Algorithm Visualizer</h2>
+                <button onclick="closeHashTableModal()" class="btn btn-secondary" style="padding: 0.5rem 1rem;">✕
+                    Close</button>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 2rem;">
+                <!-- Users Hash Table -->
+                <div>
+                    <h3
+                        style="color: var(--primary-light); border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem;">
+                        👤 Users (Hash Table)
+                    </h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary);">O(1) lookup time for user profiles</p>
+                    <pre id="usersHashTable"
+                        style="background: #0f172a; padding: 1rem; border-radius: var(--radius-sm); overflow-x: auto; font-family: monospace; color: #e2e8f0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); border: 1px solid #334155; font-size: 0.9rem;"></pre>
+                </div>
+
+                <!-- Cabs Hash Table -->
+                <div>
+                    <h3
+                        style="color: var(--success-color); border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem;">
+                        🚕 Cabs (Hash Table)
+                    </h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary);">Direct access to cab status and
+                        location</p>
+                    <pre id="cabsHashTable"
+                        style="background: #0f172a; padding: 1rem; border-radius: var(--radius-sm); overflow-x: auto; font-family: monospace; color: #e2e8f0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); border: 1px solid #334155; font-size: 0.9rem;"></pre>
+                </div>
+
+                <!-- Booking Queue -->
+                <div>
+                    <h3
+                        style="color: var(--warning-color); border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem;">
+                        ⏳ Booking Queue (FIFO)
+                    </h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary);">First-In-First-Out processing for
+                        fairness</p>
+                    <pre id="bookingsQueue"
+                        style="background: #0f172a; padding: 1rem; border-radius: var(--radius-sm); overflow-x: auto; font-family: monospace; color: #e2e8f0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); border: 1px solid #334155; font-size: 0.9rem;"></pre>
+                </div>
+
+                <!-- Ride History List -->
+                <div>
+                    <h3
+                        style="color: var(--secondary-color); border-bottom: 1px solid var(--glass-border); padding-bottom: 0.5rem;">
+                        📜 Ride History (Linked List)
+                    </h3>
+                    <p style="font-size: 0.85rem; color: var(--text-secondary);">Doubly linked list for efficient
+                        history traversal</p>
+                    <pre id="ridesLinkedList"
+                        style="background: #0f172a; padding: 1rem; border-radius: var(--radius-sm); overflow-x: auto; font-family: monospace; color: #e2e8f0; box-shadow: inset 0 2px 4px rgba(0,0,0,0.5); border: 1px solid #334155; font-size: 0.9rem;"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        // Security Logic
+        const overlay = document.getElementById('loginOverlay');
+        const content = document.getElementById('adminContent');
+        const loginForm = document.getElementById('loginForm');
+
+        // Check session
+        if (sessionStorage.getItem('adminAuth') === 'true') {
+            overlay.style.display = 'none';
+            content.classList.remove('admin-blur');
+        }
+
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const pass = document.getElementById('adminPassword').value;
+
+            // Hardcoded password demo
+            if (pass === 'admin123') {
+                buttonText = loginForm.querySelector('button');
+                buttonText.innerHTML = 'Success!';
+                setTimeout(() => {
+                    sessionStorage.setItem('adminAuth', 'true');
+                    overlay.style.opacity = '0';
+                    content.classList.remove('admin-blur');
+                    setTimeout(() => overlay.style.display = 'none', 500);
+
+                    // Init dashboard
+                    initDashboard();
+                }, 800);
+            } else {
+                document.getElementById('loginError').style.display = 'block';
+                loginForm.classList.add('shake');
+                setTimeout(() => loginForm.classList.remove('shake'), 500);
+            }
+        });
+
+        document.getElementById('logoutBtn').addEventListener('click', () => {
+            sessionStorage.removeItem('adminAuth');
+            window.location.reload();
+        });
+
+        // Initialize dashboard
+        function initDashboard() {
+            updateStats();
+            loadCabs();
+            loadBookings();
+        }
+
+        // Auto-load if already authenticated
+        if (sessionStorage.getItem('adminAuth') === 'true') {
+            initDashboard();
+        }
+
+        // --- Dashboard Logic (Adapted for new ID names) ---
+
+        function updateStats() {
+            const stats = mockData.getStats();
+            document.getElementById('availableCabsCount').textContent = stats.availableCabs;
+            document.getElementById('totalCabsCount').textContent = stats.totalCabs;
+            document.getElementById('totalUsersCount').textContent = stats.totalUsers;
+            document.getElementById('totalRidesCount').textContent = stats.totalRides;
+        }
+
+        function loadCabs() {
+            const container = document.getElementById('cabListContainer');
+            const cabs = mockData.cabs;
+
+            if (cabs.length === 0) {
+                container.innerHTML = '<p class="text-secondary text-center">No cabs in the fleet.</p>';
+                return;
+            }
+
+            container.innerHTML = `
+                <div style="overflow-x: auto;">
+                    <table class="table" style="width: 100%;">
+                        <thead>
+                            <tr style="text-align: left; opacity: 0.7;">
+                                <th style="padding: 1rem;">ID</th>
+                                <th style="padding: 1rem;">Driver & Vehicle</th>
+                                <th style="padding: 1rem;">Current Location</th>
+                                <th style="padding: 1rem;">Status</th>
+                                <th style="padding: 1rem;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${cabs.map(cab => `
+                                <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                    <td style="padding: 1rem; color: var(--primary-light);">#${cab.cab_id}</td>
+                                    <td style="padding: 1rem;">
+                                        <div style="font-weight: 600;">${cab.driver_name}</div>
+                                        <div style="font-size: 0.8rem; color: var(--text-secondary);">${cab.license_plate}</div>
+                                    </td>
+                                    <td style="padding: 1rem; font-family: monospace; color: var(--text-secondary);">
+                                        ${cab.latitude.toFixed(4)}, ${cab.longitude.toFixed(4)}
+                                    </td>
+                                    <td style="padding: 1rem;">
+                                        ${cab.available
+                    ? '<span class="badge badge-success">● Available</span>'
+                    : '<span class="badge badge-danger">● On Trip</span>'}
+                                    </td>
+                                    <td style="padding: 1rem;">
+                                        ${!cab.available
+                    ? `<button class="btn btn-success" style="padding: 0.4rem 0.8rem; font-size: 0.8rem;" onclick="completeCabRide(${cab.cab_id})">Complete Trip</button>`
+                    : '<span style="color: var(--text-muted); font-size: 0.8rem;">—</span>'}
+                                    </td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function loadBookings() {
+            const bookings = mockData.bookings.slice().reverse(); // Newest first
+
+            if (bookings.length === 0) {
+                return;
+            }
+
+            const container = document.getElementById('bookingsContainer');
+
+            container.innerHTML = `
+                <div style="overflow-x: auto;">
+                    <table class="table">
+                        <thead>
+                            <tr style="opacity: 0.7;">
+                                <th style="padding: 1rem;">Time</th>
+                                <th style="padding: 1rem;">Booking ID</th>
+                                <th style="padding: 1rem;">Details</th>
+                                <th style="padding: 1rem;">Route</th>
+                                <th style="padding: 1rem;">Fare</th>
+                                <th style="padding: 1rem;">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${bookings.map(booking => {
+                const user = mockData.users.find(u => u.user_id === booking.user_id);
+                const cab = mockData.cabs.find(c => c.cab_id === booking.cab_id);
+                const date = new Date(booking.timestamp);
+                return `
+                                    <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                        <td style="padding: 1rem; color: var(--text-secondary); font-size: 0.9rem;">
+                                            ${date.toLocaleTimeString()}
+                                        </td>
+                                        <td style="padding: 1rem; color: var(--primary-light);">#${booking.booking_id}</td>
+                                        <td style="padding: 1rem;">
+                                            <div>${user ? user.name : 'Unknown User'}</div>
+                                            <div style="font-size: 0.8rem; color: var(--text-secondary);">via ${cab ? cab.driver_name : 'Unknown Cab'}</div>
+                                        </td>
+                                        <td style="padding: 1rem; font-family: monospace; font-size: 0.85rem;">
+                                            <span style="color: var(--success-color);">⚪</span> ${booking.pickup_lat.toFixed(3)},${booking.pickup_lng.toFixed(3)}<br>
+                                            <span style="color: var(--secondary-color);">📍</span> ${booking.drop_lat.toFixed(3)},${booking.drop_lng.toFixed(3)}
+                                        </td>
+                                        <td style="padding: 1rem; color: var(--success-color); font-weight: 600;">₹${booking.fare.toFixed(2)}</td>
+                                        <td style="padding: 1rem;"><span class="badge badge-success">${booking.status}</span></td>
+                                    </tr>
+                                `;
+            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        // Add cab with lat/lng
+        document.getElementById('addCabForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            const driverName = document.getElementById('driverName').value;
+            const licensePlate = document.getElementById('licensePlate').value;
+            const lat = parseFloat(document.getElementById('cabLat').value);
+            const lng = parseFloat(document.getElementById('cabLng').value);
+
+            // Use the updated API method that handles lat/lng
+            const result = mockData.addCab(driverName, licensePlate, lat, lng);
+
+            if (result.success) {
+                alert(`✅ New Vehicle Added!\nID: ${result.cab.cab_id}\nDriver: ${driverName}`);
+                document.getElementById('addCabForm').reset();
+                updateStats();
+                loadCabs();
+            } else {
+                alert('Failed to add cab!');
+            }
+        });
+
+        // Complete ride wrapper
+        function completeCabRide(cabId) {
+            if (confirm('Are you sure you want to complete this ride manually?')) {
+                const result = mockData.completeRide(cabId);
+                if (result.success) {
+                    updateStats();
+                    loadCabs();
+                    // Also refresh bookings to show updated status if we were tracking that
+                }
+            }
+        }
+
+        // Modal Controls
+        function showHashTableModal() {
+            document.getElementById('hashTableModal').style.display = 'block';
+
+            // Populate Data
+
+            // Users
+            const usersHT = mockData.users.map(u =>
+                `[Key: ${u.user_id}] → { name: "${u.name}", email: "${u.email}" }`
+            ).join('\n');
+            document.getElementById('usersHashTable').textContent = usersHT || 'No users registered';
+
+            // Cabs
+            const cabsHT = mockData.cabs.map(c =>
+                `[Key: ${c.cab_id}] → { driver: "${c.driver_name}", status: ${c.available ? 'AVAILABLE' : 'BUSY'}, loc: [${c.latitude.toFixed(2)}, ${c.longitude.toFixed(2)}] }`
+            ).join('\n');
+            document.getElementById('cabsHashTable').textContent = cabsHT || 'No cabs in fleet';
+
+            // Queue
+            const queueStr = mockData.bookings.map(b =>
+                `Booking #${b.booking_id}: User ${b.user_id} → Cab ${b.cab_id}`
+            ).join(' → \n');
+            document.getElementById('bookingsQueue').textContent = queueStr ? `FRONT → \n${queueStr}\n← REAR` : 'Queue is empty';
+
+            // Linked List
+            const llStr = mockData.rides.map(r =>
+                `[Ride #${r.ride_id} | ${r.distance.toFixed(1)}km]`
+            ).join(' <-> ');
+            document.getElementById('ridesLinkedList').textContent = llStr ? `NULL <-> ${llStr} <-> NULL` : 'List is empty';
+        }
+
+        function closeHashTableModal() {
+            document.getElementById('hashTableModal').style.display = 'none';
+        }
+    </script>
+</body>
+
+</html>
