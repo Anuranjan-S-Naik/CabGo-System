@@ -171,6 +171,3 @@ This project was created as a Data Structures and Algorithms academic demonstrat
 
 Educational use only. Created for DSA project demonstration.
 
----
-
-**Built with ❤️ using C and Modern Web Technologies**
